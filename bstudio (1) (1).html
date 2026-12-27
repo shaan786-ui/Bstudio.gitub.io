@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>B Studio Manager</title>
+<meta name="claude:search" content="A studio attendance and album order tracker. Staff check in, check out and add finished sheets. A PIN-locked owner tab manages orders, print status, budgets and monthly attendance.">
+<style>
+:root{color-scheme:light;--bg:#f6f5f2;--card:#fff;--ink:#1d1d1b;--mute:#66655f;--line:#dddbd4;--acc:#3b3a8f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#161615;--card:#222220;--ink:#f1f0ec;--mute:#a3a29b;--line:#3b3a37}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#161615;--card:#222220;--ink:#f1f0ec;--mute:#a3a29b;--line:#3b3a37}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+main{max-width:34rem;margin:auto;padding:1rem}
+h1{font-size:1.4rem;margin:0}h2{font-size:1.1rem;margin:1.2rem 0 .4rem}
+[hidden]{display:none!important}
+nav,.line{display:flex;gap:.5rem;flex-wrap:wrap;margin:.5rem 0}nav button{flex:1}
+button,input,select{font:inherit;padding:.6rem;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-width:0;max-width:100%}
+.line>input,.line>select{flex:1}
+button.go,nav [aria-pressed=true]{background:var(--acc);color:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:.75rem;margin:.5rem 0;overflow-wrap:anywhere}
+.card small{display:block;color:var(--mute)}
+form{display:grid;gap:.5rem}label{color:var(--mute)}
+</style></head><body><script>
+if(!window.claude){
+let d={};try{d=JSON.parse(localStorage.getItem('bstudio'))||{}}catch(e){}
+d.staff??={selva:{name:'Selva'},arul:{name:'Arul'},mohan:{name:'Mohan'}};
+const subs={},snap=c=>({docs:Object.entries(d[c]||{}).map(([id,v])=>({id,data:()=>v}))});
+const write=(p,v)=>{const[c,id]=p.split('/');d[c]??={};if(v)d[c][id]=v;else delete d[c][id];localStorage.setItem('bstudio',JSON.stringify(d));(subs[c]||[]).forEach(f=>f(snap(c)))};
+const db={collection:c=>({onSnapshot:f=>{(subs[c]??=[]).push(f);setTimeout(()=>f(snap(c)))}}),
+doc:p=>({get:async()=>{const[c,id]=p.split('/'),v=d[c]?.[id];return{exists:!!v,data:()=>v,metadata:{}}},set:async v=>write(p,v),delete:async()=>write(p)})};
+window.claude={use:async()=>db};
+}
+</script><main>
+<h1>B Studio</h1><p id="msg" role="status">Loading…</p>
+<form id="home"><p id="homeLabel">Loading…</p><input id="hid" placeholder="Login ID" aria-label="Login ID" autocapitalize="none" required><input id="hpin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required placeholder="4-digit password" aria-label="Password"><button class="go" id="hgo" disabled>Log in</button></form>
+<div id="app" hidden><nav><button id="tToday">Staff</button><button id="tDad">Manager</button></nav>
+<section id="vToday"><div id="staff"></div><form id="sheet" hidden><b>Add sheets</b><input id="sc" placeholder="Customer name" aria-label="Customer name" required><input id="sa" placeholder="Album name" aria-label="Album name" required><select id="st" aria-label="Album type"><option>Wedding</option><option>Reception</option><option>Baby shower</option><option>Puberty</option><option>Birthday</option><option>Other</option></select><select id="sk" aria-label="Sheet type"><option>Glossy</option><option>Matte</option><option>Non-tearable</option><option>Other</option></select><input id="sn" type="number" min="1" placeholder="Number of sheets" aria-label="Number of sheets" required><button class="go">Save</button></form></section>
+<section id="vDad">
+<form id="gate"><label for="pin" id="pinLabel">PIN</label><input id="pin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required><button class="go">Open</button></form>
+<div id="dad" hidden>
+<button id="lock">Lock</button>
+<div id="summary" class="card"></div>
+<h2>Staff today</h2><div id="team"></div>
+<h2 id="formTitle">New order</h2>
+<form id="order">
+<input id="customer" placeholder="Customer name" aria-label="Customer name" required>
+<input id="albumName" placeholder="Album name" aria-label="Album name">
+<select id="type" aria-label="Album type"><option>Wedding</option><option>Reception</option><option>Baby shower</option><option>Puberty</option><option>Birthday</option><option>Other</option></select>
+<label>Order received <input id="received" type="date" required></label>
+<label>Event date <input id="eventDate" type="date"></label>
+<div id="reqs" class="line"></div>
+<input id="total" type="number" min="0" placeholder="Total album sheets" aria-label="Total album sheets">
+<select id="assigned" aria-label="Assigned employee"></select>
+<select id="print" aria-label="Print status"><option>Print not decided</option><option>Waiting for print</option><option>Printed album received</option><option>No print needed</option></select>
+<input id="other" placeholder="Other requirements" aria-label="Other requirements">
+<input id="advance" type="number" min="0" placeholder="Advance paid ₹" aria-label="Advance paid">
+<label><input id="done" type="checkbox"> Order completed</label>
+<input id="budget" type="number" min="0" placeholder="Budget ₹" aria-label="Budget in rupees">
+<button class="go">Save order</button><button type="button" id="cancel">Clear</button>
+</form>
+<h2>All orders</h2><div id="manage"></div>
+<h2>Attendance</h2><input id="month" type="month" aria-label="Month"><div id="report"></div>
+<h2>Employees</h2><form id="addStaff" class="line"><input id="newName" placeholder="Name" aria-label="Employee name" required><button>Add</button></form><div id="names"></div>
+</div></section>
+</div></main><script>
+(async()=>{
+const $=id=>document.getElementById(id);
+const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text??'';if(cls)e.className=cls;return e};
+const btn=(text,fn,cls)=>{const b=el('button',text,cls);b.type='button';b.onclick=()=>fn(b);return b};
+const sure=(text,fn)=>btn(text,b=>{if(b.dataset.ok)return fn();b.dataset.ok=1;b.textContent='Tap again to delete'});
+const day=()=>new Date().toLocaleDateString('en-CA');
+const time=t=>t?new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'—';
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const worked=l=>{const end=l.out||(l.date===day()?Date.now():l.in);return Math.max(0,end-l.in-(l.breaks||[]).reduce((n,b)=>n+(b.e||end)-b.s,0))};
+const span=ms=>Math.floor(ms/36e5)+' h '+Math.floor(ms%36e5/6e4)+' min';
+const tab=n=>['Today','Dad'].forEach(k=>{$('v'+k).hidden=k!==n;$('t'+k).setAttribute('aria-pressed',k===n)});
+['Today','Dad'].forEach(k=>$('t'+k).onclick=()=>tab(k));tab('Today');
+const REQ=['Candid photographers','Candid videographers','Traditional photographers','Traditional videographers','Drones','LED walls'];
+REQ.forEach(r=>{const l=el('label',r+' '),c=el('input');c.type='number';c.min='0';c.dataset.r=r;l.append(c);$('reqs').append(l)});
+let db=null;try{db=await window.claude?.use('db')}catch(e){}
+if(!db){$('msg').textContent='Open this inside Claude while signed in.';return}
+const data={staff:{},logs:{},albums:{},work:{},money:{},pins:{},pay:{}},ready=new Set();
+let editing=null,me=null,chosen=null,idle;
+const hash=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+const redraw=()=>{document.activeElement?.blur();render()};
+const lockMe=()=>{me=chosen=null;redraw()};
+['click','input'].forEach(t=>document.addEventListener(t,()=>{clearTimeout(idle);idle=setTimeout(()=>{if(me)lockMe()},120000)}));
+const fail=()=>$('msg').textContent='Couldn’t save or load. Please reopen the app.';
+const put=(path,v)=>db.doc(path).set(v).catch(fail),drop=path=>db.doc(path).delete().catch(fail);
+const entries=c=>Object.entries(data[c]);
+function render(){
+  if(ready.size<7)return;
+  $('msg').textContent='';
+  const f=document.activeElement;
+  if(f&&/INPUT|SELECT/.test(f.tagName)&&f.closest('#staff,#team,#report,#names')){f.onblur=()=>setTimeout(render,300);return}
+  const staff=entries('staff').sort((a,b)=>a[1].name.localeCompare(b[1].name));
+  const profile=([id,p])=>{
+    const mine=entries('logs').filter(([,l])=>l.staffId===id).sort((a,b)=>a[1].in-b[1].in);
+    const open=mine.filter(([,l])=>!l.out&&l.date===day()).pop(),last=mine.filter(([,l])=>l.date===day()).pop();
+    const c=el('div',p.name,'card'),todays=mine.filter(([,l])=>l.date===day()).map(([,l])=>l);
+    const breaks=todays.flatMap(l=>l.breaks||[]),onBreak=open&&(open[1].breaks||[]).some(b=>!b.e);
+    const endBreaks=()=>(open[1].breaks||[]).map(b=>b.e?b:{...b,e:Date.now()});
+    const work=entries('work').filter(([,w])=>w.by===p.name&&w.date===day()).map(([,w])=>w);
+    const info=t=>c.append(el('small',t));
+    info(onBreak?'On break now':open?'Working now':last?'Checked out':'Not in yet');
+    info('1. Check-in: '+(todays.map(l=>time(l.in)).join(', ')||'—'));
+    info('2. Check-out: '+(todays.map(l=>time(l.out)).join(', ')||'—'));
+    info('3. Breaks: '+breaks.length+' (total '+Math.round(breaks.reduce((n,b)=>n+(b.e||Date.now())-b.s,0)/6e4)+' min)');
+    breaks.forEach((b,i)=>info('Break '+(i+1)+': '+time(b.s)+' to '+time(b.e)+' · '+Math.round(((b.e||Date.now())-b.s)/6e4)+' min'));
+    info('Hours worked: '+span(todays.reduce((n,l)=>n+worked(l),0)));
+    info('4. Sheets today: '+work.reduce((n,w)=>n+w.sheets,0));
+    info('5. Customer albums today:'+(work.length?'':' none yet'));
+    [...new Set(work.map(w=>w.albumId))].forEach(aid=>{const a=data.albums[aid];if(!a)return;
+      const all=entries('work').map(([,w])=>w).filter(w=>w.albumId===aid),left=Math.max(0,(a.total||0)-all.reduce((n,w)=>n+w.sheets,0));
+      info(a.customer+' · '+(a.name||a.type||'Album')+': '+work.filter(w=>w.albumId===aid).reduce((n,w)=>n+w.sheets,0)+' sheets · '+(a.total&&!left?'Completed':left+' sheets pending'))});
+    const line=el('div',null,'line');
+    line.append(btn(open?'Check out':'Check in',b=>{b.disabled=true;open?put('logs/'+open[0],{...open[1],breaks:endBreaks(),out:Date.now()}):put('logs/'+uid(),{staffId:id,name:p.name,date:day(),in:Date.now(),out:null})},'go'));
+    if(open)line.append(btn(onBreak?'End break':'Start break',b=>{b.disabled=true;put('logs/'+open[0],{...open[1],breaks:onBreak?endBreaks():[...(open[1].breaks||[]),{s:Date.now(),e:null}]})}));
+    c.append(line);return c};
+  const orders=entries('albums').map(([id,a])=>{
+    const w=entries('work').filter(([,x])=>x.albumId===id).sort((x,y)=>x[1].at-y[1].at);
+    let sum=0,end=a.done||null;w.forEach(([,x])=>{sum+=x.sheets;if(!end&&a.total&&sum>=a.total)end=x.date});
+    return{id,a,w,sum,end}});
+  const card=o=>{const a=o.a,c=el('div',a.customer+' · '+[a.name,a.type].filter(Boolean).join(' · '),'card');
+    c.append(el('small','Event: '+(a.eventDate||'—')+' · '+([...(a.reqs||[]),a.other].filter(Boolean).join(', ')||'No requirements')),
+      el('small','Assigned: '+(a.assigned||'—')+' · '+(a.print||'Print not decided')),
+      el('small','Sheets '+o.sum+' of '+(a.total||0)+' · Pending '+Math.max(0,(a.total||0)-o.sum)),
+      el('small','Started: '+(o.w[0]?.[1].date||'not yet')+' · Completed: '+(o.end===true?'yes':o.end||'not yet')),
+      el('small',o.w.map(([,x])=>x.by+' '+x.sheets).join(', ')));
+    return c};
+  const own=me&&staff.find(([id])=>id===me);
+  $('sheet').hidden=!own;
+  const pick=x=>{const b=btn(x[1].name,()=>{chosen=x[0];redraw()},'card');b.style.width='100%';return b};
+  if(own)$('staff').replaceChildren(btn('Back to names',lockMe),profile(own));
+  else if(chosen){const c=el('div',data.staff[chosen]?.name,'card'),i=el('input'),line=el('div',null,'line'),note=el('small',data.pins[chosen]?'Enter your 4-digit ID':'Ask the manager to set your ID');
+    i.type='password';i.inputMode='numeric';i.maxLength=4;i.setAttribute('aria-label','Your ID');
+    line.append(i,btn('Open',async()=>{if(data.pins[chosen]&&await hash(i.value)===data.pins[chosen].key){me=chosen;chosen=null;redraw()}else note.textContent='Wrong or missing ID'},'go'),btn('Back',lockMe));
+    c.append(note,line);$('staff').replaceChildren(c)}
+  else $('staff').replaceChildren(...staff.map(pick));
+  $('team').replaceChildren(...staff.map(x=>{const c=profile(x);c.lastChild.remove();return c}));
+  const from=day()>='2027-01-01'?'2027-01-01':'';
+  const since=orders.filter(o=>!from||o.a.received>=from),count=fn=>since.filter(fn).length;
+  $('summary').replaceChildren(el('b',from?'Since 1 Jan 2027':'All orders so far'),...[['Orders received',since.length],['Albums completed',count(o=>o.end)],['Not completed',count(o=>!o.end)],['Printed albums received',count(o=>o.a.print==='Printed album received')],['Waiting for print',count(o=>o.a.print==='Waiting for print')],['No print needed',count(o=>o.a.print==='No print needed')],['Total budget ₹',since.reduce((n,o)=>n+(data.money[o.id]?.budget||0),0)]].map(([k,v])=>el('small',k+': '+v)));
+  $('manage').replaceChildren(...orders.map(o=>{const c=card(o);
+    c.append(el('small','Budget ₹'+(data.money[o.id]?.budget||0)+' · Advance ₹'+(data.money[o.id]?.advance||0)+' · Balance ₹'+((data.money[o.id]?.budget||0)-(data.money[o.id]?.advance||0))),...(o.w.length?[btn('Undo last sheets',()=>drop('work/'+o.w.at(-1)[0]))]:[]),btn('Edit',()=>{editing=o.id;$('formTitle').textContent='Edit order';
+      ['customer','type','received','eventDate','total','assigned','print'].forEach(k=>{if(o.a[k]!=null)$(k).value=o.a[k]});
+      $('albumName').value=o.a.name||'';$('other').value=o.a.other||'';$('done').checked=!!o.a.done;$('advance').value=data.money[o.id]?.advance||'';
+      $('budget').value=data.money[o.id]?.budget||'';
+      $('reqs').querySelectorAll('input').forEach(x=>x.value=(o.a.reqs||[]).find(r=>r.startsWith(x.dataset.r+': '))?.split(': ')[1]||'');$('formTitle').scrollIntoView()}),
+      sure('Delete',()=>{drop('albums/'+o.id);drop('money/'+o.id);o.w.forEach(([i])=>drop('work/'+i))}));return c}));
+  const prev=$('assigned').value;
+  $('assigned').replaceChildren(el('option','Not assigned'),...staff.map(([,p])=>el('option',p.name)));
+  if(prev)$('assigned').value=prev;
+  const logs=entries('logs').filter(([,l])=>l.date.startsWith($('month').value)).sort((a,b)=>b[1].in-a[1].in);
+  const totals=staff.map(([id,p])=>{const m=logs.filter(([,l])=>l.staffId===id);
+    return el('div',p.name+': '+new Set(m.map(([,l])=>l.date)).size+' days, '+(m.reduce((n,[,l])=>n+(l.out?worked(l):0),0)/36e5).toFixed(1)+' hours','card')});
+  const rows=logs.map(([id,l])=>{const c=el('div',l.date+' · '+l.name,'card'),line=el('div',null,'line');
+    const box=(t,label)=>{const i=el('input');i.type='time';i.setAttribute('aria-label',label);if(t)i.value=new Date(t).toTimeString().slice(0,5);return i};
+    const a=box(l.in,'Check-in time'),b=box(l.out,'Check-out time'),at=v=>new Date(l.date+'T'+v).getTime();
+    line.append(a,b,btn('Save',()=>{if(!a.value)return;document.activeElement.blur();put('logs/'+id,{...l,in:at(a.value),out:b.value?at(b.value):null})}),sure('Delete',()=>drop('logs/'+id)));
+    c.append(line);return c});
+  $('report').replaceChildren(...totals,...rows);
+  $('names').replaceChildren(...staff.map(([id,p])=>{const c=el('div',p.name,'card');const nm=el('input');nm.value=p.name;nm.setAttribute('aria-label','Name of '+p.name);c.append(nm,btn('Rename',()=>{const name=nm.value.trim();document.activeElement.blur();
+      if(!name||name===p.name||staff.some(([k,x])=>k!==id&&x.name.toLowerCase()===name.toLowerCase()))return;
+      entries('logs').forEach(([k,l])=>{if(l.staffId===id)put('logs/'+k,{...l,name})});
+      entries('work').forEach(([k,w])=>{if(w.by===p.name)put('work/'+k,{...w,by:name})});
+      entries('albums').forEach(([k,a])=>{if(a.assigned===p.name)put('albums/'+k,{...a,assigned:name})});
+      put('staff/'+id,{...p,name})}));
+    const m=$('month').value,key=m+'_'+id,pay=data.pay[key]||{};
+    const work=entries('work').filter(([,w])=>w.by===p.name),days=new Set(entries('logs').filter(([,l])=>l.staffId===id&&l.date.startsWith(m)).map(([,l])=>l.date)).size;
+    c.append(el('small',m+': '+days+' days worked · '+work.filter(([,w])=>w.date.startsWith(m)).reduce((n,[,w])=>n+w.sheets,0)+' sheets · '+orders.filter(x=>x.end&&work.some(([,w])=>w.albumId===x.id)).length+' albums completed (all time)'));
+    const field=(label,val,save)=>{const l=el('label',label+' '),i=el('input');i.type='number';i.min='0';i.value=val??'';i.onchange=()=>save(Number(i.value)||0);l.append(i);c.append(l)};
+    field('Monthly salary ₹',p.salary,v=>put('staff/'+id,{...p,salary:v}));
+    field('Leave days',pay.leave,v=>put('pay/'+key,{...pay,leave:v}));
+    c.append(btn(pay.paid?'Salary: received ✅':'Salary: not received',()=>put('pay/'+key,{...pay,paid:!pay.paid})));
+    const code=el('input');code.type='password';code.inputMode='numeric';code.maxLength=4;code.placeholder=data.pins[id]?'New ID':'Set 4-digit ID';code.setAttribute('aria-label','ID for '+p.name);
+    c.append(code,btn('Save ID',async()=>{if(!/^\d{4}$/.test(code.value))return;const k=await hash(code.value);code.value='';document.activeElement.blur();put('pins/'+id,{key:k})}));
+    c.append(sure('Remove',()=>drop('staff/'+id)));return c}));
+}
+Object.keys(data).forEach(k=>db.collection(k).onSnapshot(s=>{data[k]=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));ready.add(k);render()},fail));
+const clear=()=>{editing=null;$('order').reset();$('received').value=day();$('formTitle').textContent='New order'};
+clear();$('cancel').onclick=clear;
+$('order').onsubmit=e=>{e.preventDefault();const id=editing||uid();
+  put('albums/'+id,{...data.albums[id],customer:$('customer').value.trim(),type:$('type').value,name:$('albumName').value.trim(),received:$('received').value,eventDate:$('eventDate').value,reqs:[...$('reqs').querySelectorAll('input')].filter(x=>+x.value>0).map(x=>x.dataset.r+': '+x.value),other:$('other').value.trim(),done:$('done').checked,total:Number($('total').value)||0,assigned:$('assigned').value,print:$('print').value});
+  put('money/'+id,{budget:Number($('budget').value)||0,advance:Number($('advance').value)||0});clear()};
+$('addStaff').onsubmit=e=>{e.preventDefault();const name=$('newName').value.trim();if(name)put('staff/'+uid(),{name});$('newName').value=''};
+setInterval(render,60000);
+$('month').value=day().slice(0,7);$('month').onchange=render;
+$('sheet').onsubmit=e=>{e.preventDefault();const p=data.staff[me],q=Math.floor(Number($('sn').value));if(!p||!(q>0))return;
+  const same=(a,b)=>(a||'').toLowerCase()===b.toLowerCase(),c=$('sc').value.trim(),n=$('sa').value.trim();
+  let id=entries('albums').find(([,a])=>same(a.customer,c)&&same(a.name,n))?.[0];
+  if(!id){id=uid();put('albums/'+id,{customer:c,name:n,type:$('st').value,received:day(),assigned:p.name,total:0})}
+  put('work/'+uid(),{albumId:id,by:p.name,sheets:q,kind:$('sk').value,date:day(),at:Date.now()});$('sheet').reset();lockMe()};
+let home=null;
+try{const s=await db.doc('config/home').get();if(s.exists)home=s.data().key;else if(s.metadata?.fromCache)throw 0;
+  $('homeLabel').textContent=home?'Studio login':'First time: create the studio ID and 4-digit password';$('hgo').disabled=false}
+catch(e){$('homeLabel').textContent='Couldn’t load the login. Reopen the app.'}
+$('home').onsubmit=async e=>{e.preventDefault();const key=await hash($('hid').value.trim().toLowerCase()+':'+$('hpin').value);$('hpin').value='';
+  if(!home){home=key;put('config/home',{key})}
+  if(key!==home)return $('homeLabel').textContent='Wrong ID or password.';
+  $('home').hidden=true;$('app').hidden=false};
+let pin=null;
+try{const s=await db.doc('config/dadpin').get();if(s.exists)pin=s.data().key;else if(s.metadata?.fromCache)throw 0}
+catch(e){$('pinLabel').textContent='Couldn’t load the PIN. Reopen the app.';$('gate').querySelector('button').disabled=true;return}
+const label=()=>$('pinLabel').textContent=pin?'Enter Manager PIN':'Manager: create a 4-digit PIN';
+label();
+$('gate').onsubmit=async e=>{e.preventDefault();const key=await hash($('pin').value);$('pin').value='';
+  if(!pin){pin=key;put('config/dadpin',{key})}
+  if(key!==pin)return $('pinLabel').textContent='Wrong PIN. Try again.';
+  $('gate').hidden=true;$('dad').hidden=false};
+$('lock').onclick=()=>{$('dad').hidden=true;$('gate').hidden=false;label()};
+})();
+</script></body></html>
